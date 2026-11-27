@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CZ-101 Studio — Patch Library</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#10141b; --panel:#191f29; --panel2:#202937;
+  --border:#303b4c; --text:#edf2fa; --muted:#9aa9bc;
+  --accent:#83b9ff; --danger:#ff8c91;
+}
+
+* { box-sizing:border-box }
+body { margin:0; background:var(--bg); color:var(--text);
+  font:14px/1.45 system-ui,-apple-system,sans-serif }
+button,input,select { font:inherit }
+button { cursor:pointer; color:var(--text); background:var(--panel2);
+  border:1px solid var(--border); border-radius:7px; padding:8px 11px }
+button:hover { border-color:var(--accent) }
+button.active { background:#294467; border-color:var(--accent) }
+input,select { background:#111720; color:var(--text);
+  border:1px solid var(--border); border-radius:6px; padding:8px; min-width:0 }
+input[type=range] { width:100%; accent-color:var(--accent); padding:0 }
+header { padding:18px 22px; display:flex; gap:16px;
+  align-items:center; justify-content:space-between; border-bottom:1px solid var(--border) }
+h1 { font-size:20px; margin:0 }
+h2 { font-size:15px; margin:0 0 12px }
+h3 { font-size:13px; margin:0 0 10px; color:var(--muted) }
+small,.muted { color:var(--muted) }
+.actions,.tabs,.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.layout { display:grid; grid-template-columns:255px minmax(0,1fr);
+  min-height:calc(100vh - 70px) }
+aside { padding:16px; border-right:1px solid var(--border); background:#141922 }
+main { padding:20px; min-width:0; max-width:1150px; width:100%; margin:auto }
+#search { width:100%; margin:12px 0 }
+.patchlist { display:grid; gap:6px }
+.patch { width:100%; text-align:left; padding:11px; display:flex;
+  justify-content:space-between; gap:6px }
+.patch.selected { background:#263b54; border-color:var(--accent) }
+.card { border:1px solid var(--border); border-radius:10px;
+  padding:16px; background:var(--panel); margin-bottom:14px }
+.titlebar { display:flex; gap:12px; align-items:center;
+  justify-content:space-between; flex-wrap:wrap; margin-bottom:16px }
+#patchName { font-size:20px; font-weight:650; flex:1; min-width:180px }
+.tabs { margin-bottom:14px }
+.tabs button { flex:1 }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.control { display:grid; gap:7px; margin-bottom:14px }
+.control label { color:var(--muted); display:flex; justify-content:space-between; gap:8px }
+.envelope { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:6px }
+.stage { background:#151b24; border:1px solid var(--border);
+  border-radius:7px; padding:8px 5px; min-width:0 }
+.stage strong { display:block; margin-bottom:8px }
+.stage label { display:block; font-size:11px; color:var(--muted); margin:7px 0 3px }
+.stage input { width:100%; padding:5px 2px; text-align:center }
+.graph { width:100%; height:150px; display:block; margin:8px 0 }
+.status { color:var(--muted); font-size:12px }
+footer { padding:16px 22px; border-top:1px solid var(--border); color:var(--muted) }
+.danger { color:var(--danger) }
+.monitor { background:#111720; border:1px solid var(--border); border-radius:6px;
+  padding:8px; height:180px; overflow:auto; margin:10px 0;
+  font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; word-break:break-all }
+textarea { width:100%; background:#111720; color:var(--text); border:1px solid var(--border);
+  border-radius:6px; padding:8px; resize:vertical;
+  font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace }
+.ok { color:#8fdca0 }
+@media(max-width:760px) {
+ .layout { grid-template-columns:1fr }
+ aside { border-right:0; border-bottom:1px solid var(--border) }
+ .patchlist { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ .grid { grid-template-columns:1fr }
+ .envelope { grid-template-columns:repeat(4,minmax(0,1fr)) }
+ header { padding:14px; align-items:flex-start; flex-direction:column }
+ main { padding:12px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>CZ-101 Studio</h1>
+    <small>Patch librarian · Parameter editor prototype</small>
+  </div>
+  <div class="actions">
+    <span id="midiStatus" class="status">MIDI not connected</span>
+    <button id="exportAll">Backup library…</button>
+    <button id="importAll">Import JSON…</button>
+    <input id="fileInput" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <button id="newPatch" style="width:100%">＋ New patch</button>
+    <input id="search" placeholder="Search patches…" aria-label="Search patches">
+    <div id="patchList" class="patchlist"></div>
+    <p class="status">Stored in this browser's local storage.</p>
+  </aside>
+  <main>
+    <div class="titlebar">
+      <input id="patchName" aria-label="Patch name" value="">
+      <div class="actions">
+        <button id="duplicate">Duplicate</button>
+        <button id="exportPatch">Export patch</button>
+        <button id="delete" class="danger">Delete</button>
+      </div>
+    </div>
+    <section class="card">
+      <h2>Patch settings</h2>
+      <div id="globalControls" class="grid"></div>
+    </section>
+    <div class="tabs" id="lineTabs">
+      <button data-line="1" class="active">Line 1</button>
+      <button data-line="2">Line 2</button>
+    </div>
+    <section class="card">
+      <h2 id="lineTitle">Line 1</h2>
+      <div id="lineControls" class="grid"></div>
+    </section>
+    <section class="card">
+      <div class="titlebar">
+        <div>
+          <h2 id="envTitle">Envelope editor</h2>
+          <small>8 steps · rate and level 0–99 · steps after the end step are inactive</small>
+        </div>
+        <select id="envSelect" aria-label="Select envelope"></select>
+      </div>
+      <div class="actions">
+        <label class="muted">End step <select id="envEnd"></select></label>
+        <label class="muted">Sustain step <select id="envSustain"></select></label>
+      </div>
+      <svg id="graph" class="graph" viewBox="0 0 600 150"
+        role="img" aria-label="Envelope graph"></svg>
+      <div id="envelope" class="envelope"></div>
+    </section>
+    <section class="card">
+      <h2>MIDI</h2>
+      <div class="grid">
+        <div class="control"><label>Output port (to CZ-101 MIDI IN)</label>
+          <select id="outSelect"></select></div>
+        <div class="control"><label>Input port (from CZ-101 MIDI OUT)</label>
+          <select id="inSelect"></select></div>
+      </div>
+      <div class="actions">
+        <button id="midiRefresh">Refresh ports</button>
+        <button id="outConnect">Connect output</button>
+        <button id="inConnect">Connect input</button>
+        <button id="midiDisconnect">Disconnect all</button>
+      </div>
+
+      <h3 style="margin-top:18px">Test</h3>
+      <div class="actions">
+        <label class="muted">Channel
+          <input id="testChannel" type="number" min="1" max="16" value="1" style="width:64px"></label>
+        <button id="testNote">Play test note (C4)</button>
+        <button id="allNotesOff">All notes off</button>
+      </div>
+
+      <h3 style="margin-top:18px">Request tone dump (read-only)</h3>
+      <div class="actions">
+        <label class="muted">Program
+          <select id="reqProgram"></select></label>
+        <button id="reqTone">Request tone</button>
+        <button id="redecode" title="Rebuild editor fields of CZ-imported patches from their original bytes">Reset CZ edits</button>
+        <button id="importTone" disabled title="Enabled after a tone dump passes the layout check">Add to library</button>
+      </div>
+
+      <h3 style="margin-top:18px">Dump a whole bank into the library</h3>
+      <div class="actions">
+        <label class="muted">Bank <select id="bankSel">
+          <option value="preset">Presets 1–16</option>
+          <option value="internal">Internal 1–16</option>
+          <option value="cart">Cartridge 1–16</option>
+          <option value="all">All three banks</option></select></label>
+        <button id="bankDump">Dump bank</button>
+        <button id="bankCancel" disabled>Cancel</button>
+      </div>
+      <p class="status">Needs both ports connected. Dumps that fail the layout check (empty or corrupt
+        memory) are skipped, and a bank that doesn't answer is skipped after one timeout.</p>
+
+      <h3 style="margin-top:18px">Monitor</h3>
+      <pre id="monitor" class="monitor" aria-live="off"></pre>
+      <div class="actions"><button id="clearMonitor">Clear monitor</button></div>
+
+      <div class="control" style="margin-top:14px">
+        <label><span>Last SysEx received (full hex)</span><output id="sysexInfo"></output></label>
+        <textarea id="lastSysex" readonly rows="4" placeholder="Nothing received yet."></textarea>
+      </div>
+      <div class="control">
+        <label><span>Decoded tone (128 bytes, low nibble first)</span><output id="toneInfo"></output></label>
+        <textarea id="toneHex" readonly rows="5" placeholder="No tone dump decoded yet."></textarea>
+      </div>
+
+      <p class="status">Choose a destination: the <b>temp area</b> (nothing stored), an <b>Internal</b> slot, or a
+        <b>Cartridge</b> slot (these overwrite the stored patch). Presets are ROM and can't be written. Your editor changes are
+        included when you send. Old prototype patches must be converted to CZ patches first.</p>
+      <div class="actions">
+        <button disabled title="Use Request tone above">Receive from CZ-101</button>
+        <label class="muted">Send to <select id="sendTarget"></select></label>
+        <button id="sendPatch">Send to CZ-101</button>
+        <label class="muted"><input type="checkbox" id="singleMsg"> single-message send (fallback)</label>
+        <label class="muted"><input type="checkbox" id="verifySend" checked> verify by reading back the chosen slot</label>
+      </div>
+    </section>
+    <p id="message" class="status" role="status">Ready.</p>
+  </main>
+</div>
+<footer>
+  CZ-101 Studio prototype · Sample data is illustrative, not a factory-patch collection.
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const STORAGE = "cz1-studio-library-v1";
+let selectedId = null, activeLine = 1, activeSection = "DCO";
+
+const clamp = (v,min,max) => Math.max(min,Math.min(max,Number(v)||0));
+/* ===CZ-MODEL-BEGIN=== */
+/* ---------- CZ tone decoding ----------
+   Verified against real dumps: nibble order, line blocks, end steps, key follow, vibrato.
+   Unverified: octave bits, second-wave extra bits, detune note/octave byte. */
+const CZ_LS=["1","2","1+1'","1+2'"];
+const CZ_WAVES=["Sawtooth","Square","Pulse","Double sine","Saw pulse","Resonance I","Resonance II","Resonance III"];
+const CZ_MOD={0:"none",3:"noise",4:"ring"};
+const czLin=b=>{b&=127;return b===0?0:Math.min(99,Math.floor(99*b/127)+1);};
+const czRate={
+  DCA:b=>{b&=127;return b===0?0:Math.min(99,Math.floor(99*b/119)+1);},
+  DCW:b=>{b&=127;return b<=8?0:Math.min(99,Math.floor(99*(b-8)/119)+1);},
+  DCO:b=>{b&=127;return b===0?0:Math.min(99,Math.floor(99*b/127)+1);}
+};
+function czEnv(t,endAt,kind){
+  const lv=kind==="DCO"?b=>{b&=127;return b<=0x3F?b:Math.max(0,Math.min(99,b-4));}:czLin;
+  return {end:t[endAt]+1,steps:Array.from({length:8},(_,i)=>{
+    const r=t[endAt+1+2*i],l=t[endAt+2+2*i];
+    return {rate:czRate[kind](r),level:lv(l),falling:!!(r&128),sustain:!!(l&128)};
+  })};
+}
+function czWave(b1,b2,second) {
+  const code=second?(b1>>2)&7:b1>>5, base={0:1,1:2,2:3,4:4,5:5}[code];
+  if(base) return base;
+  const extra=second?0:(b2>>6)&3;
+  return code===6&&extra>=1?5+extra:null;     // null = could not decode
+}
+function parseTone(t) {
+  const lines=[0,1].map(k=>{
+    const b=14+57*k;
+    return {
+      wave1:czWave(t[b],t[b+1],false),
+      wave2:(t[b]&2)?czWave(t[b],t[b+1],true):null,
+      modulation:CZ_MOD[(t[b+1]>>3)&7]??"unknown ("+((t[b+1]>>3)&7)+")",
+      dcaKeyFollow:t[b+2], dcwKeyFollow:t[b+4],
+      DCA:czEnv(t,b+6,"DCA"), DCW:czEnv(t,b+23,"DCW"), DCO:czEnv(t,b+40,"DCO")
+    };
+  });
+  // Vibrato groups: first byte of each group IS the value (verified on 16 presets);
+  // the other two bytes are derived from it, so they are not needed for decoding.
+  const fineOf=x=>x<=0x0F?x:(x&0x0F)===0?x-(x>>4)+1:x-(x>>4);   // 0x20 is a spec gap -> approx 31
+  return {
+    lineSelect:CZ_LS[t[0]&3], octaveBits:(t[0]>>2)&3,
+    detune:{negative:t[1]===1,fine:fineOf(t[2]),semitones:t[3],octave:Math.floor(t[3]/12),note:t[3]%12},
+    vibrato:{waveByte:t[4],wave:{0x08:1,0x04:2,0x20:3,0x02:4}[t[4]]??null,delay:t[5],rate:t[8],depth:t[11]},
+    lines
+  };
+}
+/* ---------- CZ tone encoding ----------
+   encodeTone(model, raw): starts from the ORIGINAL bytes and rewrites only the fields
+   that differ from parseTone(raw), so an unedited patch re-encodes byte-for-byte. */
+const CZ_KFA=[0x00,0x08,0x11,0x1A,0x24,0x2F,0x3A,0x45,0x52,0x5F];
+const CZ_KFW=[0x00,0x1F,0x2C,0x39,0x46,0x53,0x60,0x6E,0x92,0xFF];
+const CZ_VIB={delay:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,33,35,37,39,41,43,45,47,49,51,53,55,57,59,61,63,67,71,75,79,83,87,91,95,99,103,107,111,115,119,123,127,135,143,151,159,167,175,183,191,199,207,215,223,231,239,247,255,271,287,303,319,335,351,367,383,399,415,431,447,463,479,495,511,543,575,607,639],rate:[32,64,96,128,160,192,224,256,288,320,352,384,416,448,480,512,544,576,608,640,672,704,736,768,800,832,864,896,928,960,992,1024,1120,1184,1248,1312,1376,1440,1504,1568,1632,1696,1760,1824,1888,1952,2016,2080,2272,2400,2528,2656,2784,2912,3040,3168,3296,3424,3552,3680,3808,3936,4064,4192,4576,4832,5088,5344,5600,5856,6112,6368,6624,6880,7136,7392,7648,7904,8160,8416,9184,9696,10208,10720,11232,11744,12256,12768,13280,13792,14304,14816,15328,15840,16352,16864,18400,19424,20448,21472],depth:[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,35,37,39,41,43,45,47,49,51,53,55,57,59,61,63,65,71,75,79,83,87,91,95,99,103,107,111,115,119,123,127,131,143,151,159,167,175,183,191,199,207,215,223,231,239,247,255,263,287,303,319,335,351,367,383,399,415,431,447,463,479,495,511,527,575,607,639,768]};   // 16-bit values in spec order, indexed by 0..99
+const CZ_WCODE=[0,0,1,2,4,5,6,6,6], CZ_WEXTRA=[0,0,0,0,0,0,1,2,3], CZ_MODBITS={none:0,noise:3,ring:4};
+const czFineByte=f=>f<=15?f:f+(f<=30?1:f<=45?2:3);
+const czDecL=(k,b)=>k==="DCO"?(b<=0x3F?b:Math.max(0,Math.min(99,b-4))):czLin(b);
+function czByte(kind,isLevel,v) {
+  v=Math.max(0,Math.min(99,Math.round(v)||0));
+  const dec=isLevel?b=>czDecL(kind,b):b=>czRate[kind](b);
+  const f=isLevel?(kind==="DCO"?(v<=63?v:v+4):Math.floor(127*v/99))
+    :(kind==="DCA"?Math.floor(119*v/99):kind==="DCW"?Math.floor(119*v/99)+8:Math.floor(127*v/99));
+  if(f>=0&&f<=127&&dec(f)===v) return f;
+  for(let b=0;b<=127;b++) if(dec(b)===v) return b;
+  return f&127;
+}
+function czEncEnv(t,e,kind,m,b) {
+  t[e]=Math.max(1,Math.min(8,m.end))-1;
+  let prev=0, prevB=0;
+  for(let s=0;s<8;s++) {
+    const ms=m.steps[s], bs=b.steps[s], ri=e+1+2*s, li=ri+1;
+    let rb=t[ri]&0x7F, lb=t[li]&0x7F, fall=!!(t[ri]&0x80);
+    const lvC=ms.level!==bs.level;
+    if(ms.rate!==bs.rate) rb=czByte(kind,false,ms.rate);
+    if(lvC) lb=czByte(kind,true,ms.level);
+    if(s<m.end&&(lvC||prev!==prevB||m.end!==b.end)) fall=ms.level<=prev;
+    t[ri]=rb|(fall?0x80:0); t[li]=lb|(ms.sustain?0x80:0);
+    prev=ms.level; prevB=bs.level;
+  }
+}
+function encodeTone(m,raw) {
+  const base=parseTone(raw), t=[...raw], ne=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
+  if(m.lineSelect!==base.lineSelect||m.octaveBits!==base.octaveBits)
+    t[0]=(t[0]&0xF0)|((m.octaveBits&3)<<2)|Math.max(0,CZ_LS.indexOf(m.lineSelect));
+  if(ne(m.detune,base.detune)) {
+    const d=m.detune;
+    t[1]=d.negative?1:0; t[2]=czFineByte(Math.max(0,Math.min(60,d.fine)));
+    t[3]=Math.max(0,Math.min(47,d.octave*12+d.note));
+  }
+  const v=m.vibrato, bv=base.vibrato;
+  if(v.wave&&v.wave!==bv.wave) t[4]={1:0x08,2:0x04,3:0x20,4:0x02}[v.wave];
+  [["delay",5],["rate",8],["depth",11]].forEach(([k,o])=>{
+    if(v[k]!==bv[k]) { const n=Math.max(0,Math.min(99,v[k])), w=CZ_VIB[k][n]; t[o]=n; t[o+1]=w&255; t[o+2]=w>>8; }
+  });
+  [0,1].forEach(k=>{
+    const b=14+57*k, L=m.lines[k], B=base.lines[k];
+    if(L.wave1!==B.wave1||L.wave2!==B.wave2||(k===0&&L.modulation!==B.modulation)) {
+      const mb=k===0?(CZ_MODBITS[L.modulation]??0):0;
+      t[b]=(CZ_WCODE[L.wave1]<<5)|(L.wave2?(CZ_WCODE[L.wave2]<<2)|2:0);
+      t[b+1]=(CZ_WEXTRA[L.wave1]<<6)|(mb<<3);
+    }
+    if(L.dcaKeyFollow!==B.dcaKeyFollow) { const x=Math.max(0,Math.min(9,L.dcaKeyFollow)); t[b+2]=x; t[b+3]=CZ_KFA[x]; }
+    if(L.dcwKeyFollow!==B.dcwKeyFollow) { const x=Math.max(0,Math.min(9,L.dcwKeyFollow)); t[b+4]=x; t[b+5]=CZ_KFW[x]; }
+    [["DCA",6],["DCW",23],["DCO",40]].forEach(([kind,off])=>{
+      if(ne(L[kind],B[kind])) czEncEnv(t,b+off,kind,L[kind],B[kind]);
+    });
+  });
+  return t;
+}
+
+/* ---------- patches ---------- */
+const INIT_RAW="02001C000800000000200000010000000211022C03627FABF7DE57C2003C003C003C003C0003587FC07BB4C2A7004400440044004400017F21D70040004000400040004000400000000211022C03627FABF7DE57C2003C003C003C003C0003587FC07BB4C2A7004400440044004400017F21D700400040004000400040004000".match(/../g).map(h=>parseInt(h,16));
+function czPatch(name,category,raw) {
+  return {id:crypto.randomUUID(),name,category,notes:"",cz:{raw:[...raw],decoded:parseTone(raw),v:3}};
+}
+const toneToPatch=(t,label)=>czPatch(label||"CZ import","Imported",t);
+function ensureModel(p) {
+  if(p&&p.cz&&Array.isArray(p.cz.raw)&&p.cz.raw.length===128&&(!p.cz.decoded||p.cz.v!==3)) {
+    p.cz.decoded=parseTone(p.cz.raw); p.cz.v=3; delete p.lines; delete p.envelopes;
+  }
+  return p;
+}
+function czParseDump(buf) {
+  if(!(buf.length===263&&buf[0]===0xF0&&buf[1]===0x44&&buf[2]===0&&buf[3]===0&&(buf[4]&0xF0)===0x70&&buf[5]===0x30&&buf[262]===0xF7))
+    return {error:"not a CZ tone dump ("+buf.length+" bytes)"};
+  const pl=buf.slice(6,262);
+  if(pl.some(b=>b>0x0F)) return {error:"payload is not nibble data"};
+  const t=Array.from({length:128},(_,i)=>pl[2*i]|(pl[2*i+1]<<4));
+  const ok=t[0]<=0x0F&&t[1]<=1&&t[3]<=0x2F&&[8,4,0x20,2].includes(t[4])&&[20,37,54,77,94,111].every(i=>t[i]<=7);
+  return ok?{tone:t}:{error:"layout check failed (memory empty or corrupt)"};
+}
+/* ===CZ-MODEL-END=== */
+
+const samples = [czPatch("Init","User",INIT_RAW)];
+let patches = load();
+function load() {
+  try {
+    const saved = localStorage.getItem(STORAGE);
+
+    if (saved !== null) {
+      const data = JSON.parse(saved);
+      if (Array.isArray(data)) return data;
+    }
+  } catch (err) {
+    console.error("Could not load patch library:", err);
+  }
+
+  return samples;
+}
+patches.forEach(ensureModel);
+let diskReady=false, diskTimer=null;
+function persist() {
+  localStorage.setItem(STORAGE,JSON.stringify(patches));
+  scheduleDiskSave();
+}
+function scheduleDiskSave() {
+  if(!diskReady||!tinvoke) return;
+  clearTimeout(diskTimer);
+  diskTimer=setTimeout(async()=>{
+    try { await tinvoke("library_save",{json:JSON.stringify({format:"cz1-studio-library",version:1,patches})}); }
+    catch(err) { say("Auto-save to disk failed: "+err); }
+  },400);
+}
+function current() { return patches.find(p=>p.id===selectedId); }
+function say(s) { $("message").textContent=s; }
+function choose(id) { selectedId=id; render(); }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+function renderList() {
+  const q=$("search").value.toLowerCase();
+  $("patchList").innerHTML="";
+  patches.filter(p=>(p.name+" "+p.category).toLowerCase().includes(q))
+    .forEach(p=>{
+      const b=document.createElement("button");
+      b.className="patch"+(p.id===selectedId?" selected":"");
+      b.innerHTML="<span>"+escapeHtml(p.name)+"</span><small>"+
+        escapeHtml(p.category)+"</small>";
+      b.onclick=()=>choose(p.id);
+      $("patchList").appendChild(b);
+    });
+}
+
+/* ---------- editor ---------- */
+const mk=(tag,props={})=>Object.assign(document.createElement(tag),props);
+function ctl(label,node){const w=mk("div",{className:"control"});w.append(mk("label",{textContent:label}),node);return w;}
+function sel(opts,value,onch){
+  const s=mk("select");
+  opts.forEach(([v,t])=>s.appendChild(mk("option",{value:v,textContent:t})));
+  s.value=String(value);s.onchange=()=>onch(s.value);return s;
+}
+function num(value,min,max,onch){
+  const i=mk("input",{type:"number",min,max,value});
+  i.onchange=()=>{const v=clamp(i.value,min,max);i.value=v;onch(v);};return i;
+}
+const WAVE_OPTS=CZ_WAVES.map((n,i)=>[i+1,(i+1)+" · "+n]);
+function renderGlobal(p) {
+  const d=p.cz.decoded, host=$("globalControls"), dt=d.detune, v=d.vibrato, save=()=>persist();
+  const semis=()=>{dt.semitones=dt.octave*12+dt.note;save();};
+  host.append(
+    ctl("Line select",sel(CZ_LS.map(x=>[x,x]),d.lineSelect,x=>{d.lineSelect=x;save();render();})),
+    ctl("Octave range",sel([[0,"0"],[1,"+1"],[2,"−1"]],d.octaveBits,x=>{d.octaveBits=+x;save();})),
+    ctl("Detune direction",sel([[0,"+"],[1,"−"]],dt.negative?1:0,x=>{dt.negative=x==="1";save();})),
+    ctl("Detune octaves (0–3)",num(dt.octave,0,3,x=>{dt.octave=x;semis();})),
+    ctl("Detune semitones (0–11)",num(dt.note,0,11,x=>{dt.note=x;semis();})),
+    ctl("Detune fine (0–60)",num(dt.fine,0,60,x=>{dt.fine=x;save();})),
+    ctl("Vibrato wave",sel([[1,"1"],[2,"2"],[3,"3"],[4,"4"]],v.wave||1,x=>{v.wave=+x;save();})),
+    ctl("Vibrato delay (0–99)",num(v.delay,0,99,x=>{v.delay=x;save();})),
+    ctl("Vibrato rate (0–99)",num(v.rate,0,99,x=>{v.rate=x;save();})),
+    ctl("Vibrato depth (0–99)",num(v.depth,0,99,x=>{v.depth=x;save();}))
+  );
+}
+function renderLine(p) {
+  const d=p.cz.decoded, L=d.lines[activeLine-1], host=$("lineControls"), save=()=>persist();
+  const used=activeLine===1?d.lineSelect!=="2":(d.lineSelect==="2"||d.lineSelect==="1+2'");
+  $("lineTitle").textContent="Line "+activeLine+(used?"":" (not used with line select "+d.lineSelect+")");
+  const mods=[["none","None"],["ring","Ring"],["noise","Noise"]];
+  if(!mods.some(m=>m[0]===L.modulation)) mods.push([L.modulation,L.modulation]);
+  host.append(
+    ctl("Waveform 1",sel(WAVE_OPTS,L.wave1||1,x=>{L.wave1=+x;save();})),
+    ctl("Waveform 2 (optional)",sel([["","None"],...WAVE_OPTS.slice(0,5)],L.wave2||"",x=>{L.wave2=x?+x:null;save();}))
+  );
+  if(activeLine===1) host.append(ctl("Modulation",sel(mods,L.modulation,x=>{L.modulation=x;save();})));
+  host.append(
+    ctl("Amplitude key follow (0–9)",num(L.dcaKeyFollow,0,9,x=>{L.dcaKeyFollow=x;save();})),
+    ctl("Wave key follow (0–9)",num(L.dcwKeyFollow,0,9,x=>{L.dcwKeyFollow=x;save();}))
+  );
+}
+const ENV_KINDS=[["DCA","Amplitude (DCA)"],["DCW","Waveform (DCW)"],["DCO","Pitch (DCO)"]];
+function renderEnvelope(p) {
+  const d=p.cz.decoded, es=$("envSelect"), old=es.value, save=()=>persist();
+  es.innerHTML="";
+  ENV_KINDS.forEach(([k,t])=>es.appendChild(mk("option",{value:activeLine+"-"+k,textContent:"Line "+activeLine+" · "+t})));
+  if([...es.options].some(o=>o.value===old)) es.value=old;
+  const kind=es.value.split("-")[1], env=d.lines[activeLine-1][kind];
+  $("envTitle").textContent="Line "+activeLine+" · "+kind+" envelope";
+  const ee=$("envEnd"); ee.innerHTML="";
+  for(let i=1;i<=8;i++) ee.appendChild(mk("option",{value:i,textContent:i}));
+  ee.value=env.end; ee.onchange=()=>{env.end=+ee.value;save();renderEnvelope(p);};
+  const su=$("envSustain"); su.innerHTML="";
+  su.appendChild(mk("option",{value:0,textContent:"None"}));
+  for(let i=1;i<=8;i++) su.appendChild(mk("option",{value:i,textContent:i}));
+  su.value=env.steps.findIndex(s=>s.sustain)+1;
+  su.onchange=()=>{env.steps.forEach((s,i)=>{s.sustain=(+su.value===i+1);});save();renderEnvelope(p);};
+  const X=i=>12+i*(576/7), Y=l=>135-clamp(l,0,99)/99*118, pt=i=>X(i)+","+Y(env.steps[i].level);
+  const act=env.steps.slice(0,env.end).map((s,i)=>pt(i)).join(" ");
+  const rest=env.steps.slice(env.end-1).map((s,i)=>pt(i+env.end-1)).join(" ");
+  $("graph").innerHTML='<polyline points="'+rest+'" fill="none" stroke="#83b9ff" stroke-opacity=".3" stroke-width="2" stroke-dasharray="4 4"/>'+
+    '<polyline points="'+act+'" fill="none" stroke="#83b9ff" stroke-width="3" stroke-linejoin="round"/>'+
+    env.steps.map((s,i)=>'<circle cx="'+X(i)+'" cy="'+Y(s.level)+'" r="'+(s.sustain?7:4)+'" fill="#83b9ff" fill-opacity="'+(i<env.end?1:.3)+'"'+
+      (s.sustain?' stroke="#fff" stroke-width="2"':'')+'/>').join("");
+  const host=$("envelope"); host.innerHTML="";
+  env.steps.forEach((stage,i)=>{
+    const box=mk("div",{className:"stage"}); if(i>=env.end) box.style.opacity=".45";
+    box.appendChild(mk("strong",{textContent:i+1}));
+    for(const k of ["rate","level"]) {
+      const input=mk("input",{type:"number",min:0,max:99,value:stage[k]});
+      input.setAttribute("aria-label","Step "+(i+1)+" "+k);
+      input.onchange=()=>{stage[k]=clamp(input.value,0,99);input.value=stage[k];save();renderEnvelope(p);};
+      box.append(mk("label",{textContent:k.toUpperCase()}),input);
+    }
+    host.appendChild(box);
+  });
+}
+function render() {
+  renderList();
+  const p=current();
+  ["globalControls","lineControls","envelope","graph"].forEach(id=>{$(id).innerHTML="";});
+  if(!p) { $("patchName").value=""; return; }
+  $("patchName").value=p.name;
+  if(!p.cz) {
+    $("globalControls").innerHTML='<p class="status">This is an old prototype patch without CZ data. <button id="toCz">Convert to an editable CZ patch (starts from Init)</button></p>';
+    $("toCz").onclick=()=>{p.cz=czPatch(p.name,p.category,INIT_RAW).cz;delete p.lines;delete p.envelopes;persist();render();};
+    return;
+  }
+  renderGlobal(p); renderLine(p); renderEnvelope(p);
+}
+$("patchName").addEventListener("change",()=>{
+  const p=current();if(!p)return;
+  p.name=$("patchName").value.trim()||"Untitled patch";
+  persist();renderList();say("Patch renamed.");
+});
+$("search").addEventListener("input",renderList);
+$("lineTabs").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-line]");if(!b)return;
+  activeLine=Number(b.dataset.line);
+  $("lineTabs").querySelectorAll("button").forEach(x=>
+    x.classList.toggle("active",x===b));
+  render();
+});
+$("envSelect").addEventListener("change",()=>{const p=current();if(p)renderEnvelope(p);});
+$("newPatch").onclick=()=>{
+  const p=czPatch("Untitled patch","User",INIT_RAW);
+  patches.unshift(p);persist();choose(p.id);say("New patch created.");
+};
+$("duplicate").onclick=()=>{
+  const p=current();if(!p)return;
+  const copy=JSON.parse(JSON.stringify(p));
+  copy.id=crypto.randomUUID();copy.name=p.name+" copy";
+  patches.unshift(copy);persist();choose(copy.id);say("Patch duplicated.");
+};
+$("delete").onclick=()=>{
+  const p=current();if(!p)return;
+  if(!confirm('Delete "'+p.name+'"?'))return;
+  patches=patches.filter(x=>x.id!==p.id);
+  selectedId=patches[0]?.id??null;persist();render();say("Patch deleted.");
+};
+const T=window.__TAURI__, tinvoke=T?.core?.invoke, tdialog=T?.dialog;
+async function askYes(msg) { return tdialog?.ask ? await tdialog.ask(msg,{title:"CZ-101 Studio"}) : confirm(msg); }
+async function saveJson(filename,data) {
+  const text=JSON.stringify(data,null,2);
+  if(tinvoke&&tdialog?.save) {
+    try {
+      const path=await tdialog.save({defaultPath:filename,filters:[{name:"JSON",extensions:["json"]}]});
+      if(!path) return say("Save cancelled.");
+      await tinvoke("write_text_file",{path,contents:text});
+      say("Saved "+path);
+    } catch(err) { say("Save failed: "+err); }
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download=filename;
+  a.click();URL.revokeObjectURL(url);
+}
+async function importText(text) {
+  const data=JSON.parse(text);
+  const incoming=Array.isArray(data)?data:
+    (data.format==="cz1-studio-library"?data.patches:[data]);
+  if(!Array.isArray(incoming)||!incoming.length) throw Error("No patches found");
+  const safe=incoming.map(p=>{
+    if(!p||typeof p.name!=="string"||!(p.cz||(p.lines&&p.envelopes)))
+      throw Error("Unsupported patch structure");
+    const c=JSON.parse(JSON.stringify(p));c.id=crypto.randomUUID();return ensureModel(c);
+  });
+  if(!await askYes("Import "+safe.length+" patch(es)? Existing patches are kept.")) return;
+  patches.unshift(...safe);persist();choose(safe[0].id);say("Imported "+safe.length+" patch(es).");
+}
+$("exportPatch").onclick=()=>{
+  const p=current();if(p)saveJson(p.name.replace(/[^a-z0-9_-]/gi,"_")+".json",p);
+};
+$("exportAll").onclick=()=>saveJson("cz1-studio-library.json",{
+  format:"cz1-studio-library",version:1,patches
+});
+$("importAll").onclick=async()=>{
+  if(tinvoke&&tdialog?.open) {
+    try {
+      const path=await tdialog.open({multiple:false,filters:[{name:"JSON",extensions:["json"]}]});
+      if(path) await importText(await tinvoke("read_text_file",{path}));
+    } catch(err) { say("Import failed: "+(err.message||err)); }
+  } else $("fileInput").click();
+};
+$("fileInput").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try { await importText(await file.text()); }
+  catch(err) { say("Import failed: "+err.message); }
+  finally { e.target.value=""; }
+};
+async function diskInit() {
+  if(!tinvoke) return;
+  try {
+    const r=await tinvoke("library_load");
+    if(r.json!==null) {
+      const data=JSON.parse(r.json), list=Array.isArray(data)?data:data.patches;
+      if(!Array.isArray(list)) throw Error("unrecognised library file");
+      patches=list.map(ensureModel);selectedId=patches[0]?.id??null;
+      localStorage.setItem(STORAGE,JSON.stringify(patches));
+      render();say("Library loaded from "+r.path+" ("+patches.length+" patches).");
+    } else say("Library will be auto-saved to "+r.path);
+    diskReady=true;
+    if(r.json===null) scheduleDiskSave();
+  } catch(err) {
+    say("Could not read the saved library ("+(err.message||err)+"). Auto-save is off so the file is not overwritten.");
+  }
+}
+selectedId=patches[0]?.id??null;
+render();
+
+/* ---------- MIDI (Tauri) ---------- */
+const tauri = window.__TAURI__;
+const invoke = tauri?.core?.invoke;
+const midiNames = { out:null, in:null };
+const MAX_LOG = 300;
+const logLines = [];
+
+const hex = bytes => bytes.map(b=>b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+function updateMidiStatus() {
+  const el=$("midiStatus");
+  if(!invoke){ el.textContent="MIDI unavailable (not running in Tauri)"; return; }
+  el.textContent="MIDI out: "+(midiNames.out||"—")+" · in: "+(midiNames.in||"—");
+  el.classList.toggle("ok", !!(midiNames.out||midiNames.in));
+}
+function monitorLog(text) {
+  logLines.push(new Date().toLocaleTimeString()+"  "+text);
+  if(logLines.length>MAX_LOG) logLines.shift();
+  const m=$("monitor"), atBottom=m.scrollTop+m.clientHeight>=m.scrollHeight-8;
+  m.textContent=logLines.join("\n");
+  if(atBottom) m.scrollTop=m.scrollHeight;
+}
+function describe(bytes) {
+  const s=bytes[0];
+  if(s<0x80) return "SysEx data  "+bytes.length+" bytes  "+hex(bytes.slice(0,12))+(bytes.length>12?" …":"");
+  if(s===0xF0) {
+    const head=bytes.slice(0,12);
+    return "SysEx  "+bytes.length+" bytes  "+hex(head)+(bytes.length>head.length?" …":"");
+  }
+  const ch=(s&0x0F)+1;
+  switch(s&0xF0) {
+    case 0x80: return "Note off  ch"+ch+"  note "+bytes[1]+"  vel "+bytes[2];
+    case 0x90: return (bytes[2]?"Note on   ":"Note off  ")+"ch"+ch+"  note "+bytes[1]+"  vel "+bytes[2];
+    case 0xB0: return "CC        ch"+ch+"  #"+bytes[1]+" = "+bytes[2];
+    case 0xC0: return "Program   ch"+ch+"  "+bytes[1];
+    case 0xE0: return "Pitch bend ch"+ch;
+  }
+  return hex(bytes);
+}
+/* --- SysEx reassembly: the CZ's replies can arrive in pieces and the
+   first piece (F0 44 00 00 7n 30) has no F7. Collect until F7. --- */
+let sysexBuf=null, sysexTimer=null, lastTone=null, lastProgramLabel="", verifyRaw=null, verifyTimer=null, batchResolve=null, bankStop=false;
+const isData=b=>b<0x80;
+function finishSysex(buf) {
+  if(batchResolve) { const r=batchResolve; batchResolve=null; r(buf); }
+  $("lastSysex").value=hex(buf);
+  $("sysexInfo").textContent=buf.length+" bytes";
+  monitorLog("SysEx complete: "+buf.length+" bytes");
+  inspectToneDump(buf);
+}
+function feedSysex(bytes) {
+  if(bytes[0]===0xF0) {                 // new message starts
+    if(sysexBuf) monitorLog("(discarded an incomplete SysEx of "+sysexBuf.length+" bytes)");
+    sysexBuf=[];
+  } else if(!sysexBuf) return false;    // not part of any SysEx
+  const body=bytes.slice(0,-1), last=bytes[bytes.length-1];
+  const ends=last===0xF7;
+  if(!(bytes[0]===0xF0 || body.every(isData) && (ends||isData(last)))) return false;
+  sysexBuf.push(...bytes);
+  clearTimeout(sysexTimer);
+  if(ends) { const buf=sysexBuf; sysexBuf=null; finishSysex(buf); }
+  else sysexTimer=setTimeout(()=>{
+    monitorLog("SysEx still incomplete after 3s ("+sysexBuf.length+" bytes so far)");
+  },3000);
+  return true;
+}
+
+/* --- CZ tone dump check (layout from the community CZ-101 spec) --- */
+const CZ_END_STEPS={pmal:20,pmwl:37,pmpl:54,psal:77,pswl:94,pspl:111};
+function inspectToneDump(buf) {
+  lastTone=null; $("importTone").disabled=true;
+  const info=$("toneInfo"), box=$("toneHex");
+  const head=buf.slice(0,6);
+  const isCz=buf.length>=7 && head[0]===0xF0 && head[1]===0x44 &&
+    head[2]===0 && head[3]===0 && (head[4]&0xF0)===0x70 && head[5]===0x30;
+  if(!isCz) { info.textContent=""; box.value=""; return; }
+  const payload=buf.slice(6,-1);
+  if(payload.length!==256) {
+    info.textContent="unexpected payload length "+payload.length+" (expected 256)";
+    box.value=""; return;
+  }
+  if(payload.some(b=>b>0x0F)) {
+    info.textContent="payload has non-nibble bytes: not a nibblized tone";
+    box.value=""; return;
+  }
+  const t=[];
+  for(let i=0;i<128;i++) t.push(payload[2*i]|(payload[2*i+1]<<4));
+  box.value=hex(t);
+  if(verifyRaw) {
+    clearTimeout(verifyTimer);
+    const bad=verifyRaw.reduce((n,b,i)=>n+(b!==t[i]),0);
+    const msg=bad===0?"Verified: that slot now holds exactly the patch that was sent."
+      :"Read-back differs from what was sent ("+bad+" of 128 bytes differ).";
+    say(msg); monitorLog(msg); verifyRaw=null;
+  }
+  const checks=[
+    ["line select/octave (byte 0 ≤ 0F)", t[0]<=0x0F],
+    ["detune sign (byte 1 is 00 or 01)", t[1]===0||t[1]===1],
+    ["detune range (byte 3 ≤ 2F)", t[3]<=0x2F],
+    ["vibrato wave (byte 4 is 08/04/20/02)", [0x08,0x04,0x20,0x02].includes(t[4])],
+    ["all six envelope end steps ≤ 7", Object.values(CZ_END_STEPS).every(o=>t[o]<=7)]
+  ];
+  const passed=checks.filter(c=>c[1]).length;
+  info.textContent=passed===checks.length
+    ? "layout check: 5/5 passed (looks like a valid tone)"
+    : "layout check: "+passed+"/5 passed (suspect data)";
+  info.className=passed===checks.length?"ok":"danger";
+  if(passed===checks.length) { lastTone=t; $("importTone").disabled=false; }
+  checks.filter(c=>!c[1]).forEach(c=>monitorLog("  ✗ "+c[0]));
+}
+
+function onMidiMessage({bytes}) {
+  if(!bytes||!bytes.length) return;
+  monitorLog(describe(bytes));
+  feedSysex(bytes);
+}
+async function call(cmd,args) {
+  if(!invoke) { say("MIDI needs the Tauri app (not a plain browser)."); return null; }
+  try { return await invoke(cmd,args); }
+  catch(err) { say("MIDI error: "+err); monitorLog("ERROR "+err); return null; }
+}
+function fillSelect(sel,ports) {
+  sel.innerHTML="";
+  if(!ports||!ports.length) {
+    const o=document.createElement("option");
+    o.textContent="No ports found"; o.value=""; sel.appendChild(o); return;
+  }
+  ports.forEach(p=>{
+    const o=document.createElement("option");
+    o.value=p.index; o.textContent=p.name; sel.appendChild(o);
+  });
+}
+async function refreshPorts() {
+  fillSelect($("outSelect"), await call("midi_list_ports"));
+  fillSelect($("inSelect"), await call("midi_list_inputs"));
+  say("Port list refreshed.");
+}
+function selectedPort(sel) {
+  if(sel.value==="") { say("No port selected."); return null; }
+  return { index:Number(sel.value), name:sel.options[sel.selectedIndex].textContent };
+}
+$("midiRefresh").onclick=refreshPorts;
+$("outConnect").onclick=async()=>{
+  const p=selectedPort($("outSelect")); if(!p) return;
+  const r=await call("midi_connect_output",{index:p.index});
+  if(r){ midiNames.out=p.name; updateMidiStatus(); say(r); monitorLog(r); }
+};
+$("inConnect").onclick=async()=>{
+  const p=selectedPort($("inSelect")); if(!p) return;
+  const r=await call("midi_connect_input",{index:p.index});
+  if(r){ midiNames.in=p.name; updateMidiStatus(); say(r); monitorLog(r); }
+};
+$("midiDisconnect").onclick=async()=>{
+  await call("midi_disconnect_output"); await call("midi_disconnect_input");
+  midiNames.out=midiNames.in=null; updateMidiStatus(); say("MIDI disconnected.");
+};
+const testChannel=()=>clamp($("testChannel").value,1,16)-1;
+$("testNote").onclick=async()=>{
+  const ch=testChannel();
+  if(await call("midi_send_message",{bytes:[0x90|ch,60,100]})===null) return;
+  monitorLog("→ Note on ch"+(ch+1)+" 60");
+  setTimeout(()=>call("midi_send_message",{bytes:[0x80|ch,60,0]}),400);
+};
+$("allNotesOff").onclick=async()=>{
+  const ch=testChannel();
+  if(await call("midi_send_message",{bytes:[0xB0|ch,123,0]})!==null)
+    monitorLog("→ All notes off ch"+(ch+1));
+};
+
+/* --- request a tone dump --- */
+(function buildProgramList(){
+  const sel=$("reqProgram");
+  const add=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o);};
+  for(let i=0;i<16;i++) add(i,"Preset "+(i+1));
+  for(let i=0;i<16;i++) add(0x20+i,"Internal "+(i+1));
+  for(let i=0;i<16;i++) add(0x40+i,"Cartridge "+(i+1));
+  add(0x60,"Temp area (current sound)");
+  sel.value=0;
+})();
+(function buildSendTargets(){
+  const sel=$("sendTarget");
+  const add=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o);};
+  add(0x60,"Temp area (nothing stored)");
+  for(let i=0;i<16;i++) add(0x20+i,"Internal "+(i+1)+" (overwrites)");
+  for(let i=0;i<16;i++) add(0x40+i,"Cartridge "+(i+1)+" (overwrites)");
+})();
+$("reqTone").onclick=async()=>{
+  const program=Number($("reqProgram").value), ch=testChannel();
+  sysexBuf=null; lastProgramLabel=$("reqProgram").selectedOptions[0].textContent;
+  const r=await call("midi_request_tone",{program,channel:ch});
+  if(r){ say(r); monitorLog("→ "+r); }
+};
+$("sendPatch").onclick=async()=>{
+  const p=current(); if(!p) return say("Select a patch first.");
+  if(!p.cz||!Array.isArray(p.cz.raw)||p.cz.raw.length!==128)
+    return say("This patch has no CZ data. Convert it first.");
+  const tone=encodeTone(p.cz.decoded,p.cz.raw);
+  const prog=Number($("sendTarget").value), where=$("sendTarget").selectedOptions[0].textContent;
+  const q=prog===0x60
+    ? `Send "${p.name}" to the temporary sound area? It replaces the sound currently loaded for playing, not stored memory.`
+    : prog>=0x40
+      ? `Send "${p.name}" to ${where}? This OVERWRITES that patch on the cartridge. It only works if the cartridge is writable.`
+      : `Send "${p.name}" to ${where}? This OVERWRITES that stored patch on the synth.`;
+  if(!await askYes(q)) return;
+  const r=await call("midi_send_tone",{tone,channel:testChannel(),program:prog,singleMessage:$("singleMsg").checked});
+  if(r) {
+    say(r); monitorLog("→ "+r);
+    if($("verifySend").checked) {
+      verifyRaw=tone.slice();
+      await new Promise(res=>setTimeout(res,400));
+      sysexBuf=null;
+      await call("midi_request_tone",{program:prog,channel:testChannel()});
+      clearTimeout(verifyTimer);
+      verifyTimer=setTimeout(()=>{ if(verifyRaw){ verifyRaw=null; say("No read-back received, so the send could not be verified."); } },4000);
+    }
+  }
+};
+$("redecode").onclick=async()=>{
+  const list=patches.filter(p=>p.cz&&Array.isArray(p.cz.raw)&&p.cz.raw.length===128);
+  if(!list.length) return say("No CZ-imported patches to re-decode.");
+  if(!await askYes("Reset "+list.length+" CZ patch(es) to the data originally read from the synth? Your editor changes to them will be lost."))return;
+  list.forEach(p=>{p.cz.decoded=parseTone(p.cz.raw);p.cz.v=3;});
+  persist();render();say("Reset "+list.length+" patch(es) to their original data.");
+};
+/* ===BANK-BEGIN=== */
+const BANKS={preset:["Preset",0x00],internal:["Internal",0x20],cart:["Cartridge",0x40]};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function waitDump(ms) {
+  return new Promise(res=>{
+    const t=setTimeout(()=>{batchResolve=null;res(null);},ms);
+    batchResolve=b=>{clearTimeout(t);res(b);};
+  });
+}
+async function dumpBank(key) {
+  const [label,base]=BANKS[key], out={neu:0,same:0,bad:0,none:0,skipped:0}, fresh=[];
+  let misses=0;
+  for(let i=0;i<16&&!bankStop;i++) {
+    const name="CZ "+label+" "+(i+1);
+    say("Dumping "+name+" …");
+    const wait=waitDump(3000);
+    sysexBuf=null;
+    const r=await call("midi_request_tone",{program:base+i,channel:testChannel()});
+    if(r===null) { batchResolve=null; out.skipped=16-i; break; }
+    const buf=await wait;
+    if(bankStop) break;
+    if(!buf) {
+      out.none++; misses++;
+      if(i===0||misses>=3) { out.skipped=16-i-1; monitorLog(name+": no reply, skipping the rest of this bank. Play a key on the synth: if no note shows in the monitor, check the input cable; if notes do show, power-cycle the synth in case a transfer is stuck."); break; }
+      await sleep(200); continue;
+    }
+    misses=0;
+    const res=czParseDump(buf);
+    if(res.error) { out.bad++; monitorLog(name+": "+res.error); await sleep(150); continue; }
+    const same=patches.some(p=>p.name===name&&p.cz&&JSON.stringify(p.cz.raw)===JSON.stringify(res.tone));
+    if(same) out.same++; else { fresh.push(czPatch(name,label,res.tone)); out.neu++; }
+    await sleep(150);
+  }
+  if(fresh.length) { patches.unshift(...fresh); persist(); }
+  out.first=fresh[0]?.id;
+  return out;
+}
+const bankSummary=o=>o.neu+" new, "+o.same+" unchanged, "+o.bad+" invalid"+
+  (o.none?", "+o.none+" no reply":"")+(o.skipped?", "+o.skipped+" skipped":"");
+$("bankDump").onclick=async()=>{
+  if(!midiNames.out||!midiNames.in) return say("Connect both the MIDI output and input first.");
+  const key=$("bankSel").value, keys=key==="all"?["preset","internal","cart"]:[key], lines=[];
+  bankStop=false; $("bankDump").disabled=true; $("bankCancel").disabled=false;
+  let first=null;
+  try {
+    for(const k of keys) { if(bankStop) break; const o=await dumpBank(k); first=first||o.first; lines.push(BANKS[k][0]+": "+bankSummary(o)); }
+  } finally { $("bankDump").disabled=false; $("bankCancel").disabled=true; batchResolve=null; }
+  if(first) selectedId=first;
+  render();
+  const msg=lines.join("  |  ")+(bankStop?"  (cancelled)":"");
+  say(msg); monitorLog("Bank dump: "+msg);
+};
+$("bankCancel").onclick=()=>{ bankStop=true; if(batchResolve) { const r=batchResolve; batchResolve=null; r(null); } };
+/* ===BANK-END=== */
+$("importTone").onclick=()=>{
+  if(!lastTone) return say("No valid tone dump to import yet.");
+  const p=toneToPatch(lastTone,"CZ "+(lastProgramLabel||"import"));
+  patches.unshift(p); persist(); selectedId=p.id; render();
+  say("Imported \""+p.name+"\" into the library.");
+};
+$("clearMonitor").onclick=()=>{ logLines.length=0; $("monitor").textContent=""; };
+
+if(tauri?.event?.listen) {
+  tauri.event.listen("midi-message", e=>onMidiMessage(e.payload));
+}
+updateMidiStatus();
+if(invoke) refreshPorts();
+diskInit();
+</script>
+</body>
+</html>
