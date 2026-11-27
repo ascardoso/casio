@@ -215,4 +215,4 @@ against dumps captured from a real CZ-101.
 
 ## License
 
-Add one before publishing, such as MIT or Apache-2.0.
+MIT
