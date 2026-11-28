@@ -28,7 +28,7 @@ Developed and tested on **macOS** with a **Turtle Beach USB MIDI 1x1** interface
 | Noise modulation, detune interpretation | Decoded from the spec; not yet confirmed by ear |
 | Encoder: unedited patches re-encode byte-for-byte | Verified (all 16 presets) |
 | Edited values accepted by the synth | Tested in software only; check on your own unit first |
-| Cartridge reads/writes with a real cartridge | Untested (an empty slot simply doesn't answer) |
+| Cartridge reads/writes with a real cartridge | Tested (check connection if it doesn't answer) |
 | Second waveform slot with resonance waves 6-8 | Not supported (the bit layout isn't known) |
 | Windows / Linux | Untested |
 
