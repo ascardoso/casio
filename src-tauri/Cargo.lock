@@ -450,7 +450,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "casio-cz1-studio"
+name = "casio-cz101-studio"
 version = "0.1.0"
 dependencies = [
  "midir",

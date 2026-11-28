@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "casio-cz1-studio",
+  "productName": "CZ-101 Studio",
   "version": "0.1.0",
-  "identifier": "com.local.casio-cz1-studio",
+  "identifier": "com.local.casio-cz101-studio",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,9 +13,11 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "casio-cz1-studio",
-        "width": 800,
-        "height": 600
+        "title": "CZ-101 Studio",
+        "width": 1100,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600
       }
     ],
     "security": {

@@ -434,6 +434,15 @@ fn library_path(app: &AppHandle) -> Result<PathBuf, String> {
 #[tauri::command]
 fn library_load(app: AppHandle) -> Result<LibraryFile, String> {
     let path = library_path(&app)?;
+    // One-time carry-over from the folder of the app's pre-rename identifier.
+    if !path.exists() {
+        if let Some(root) = path.parent().and_then(|dir| dir.parent()) {
+            let old = root.join("com.local.casio-cz1-studio").join("library.json");
+            if old.exists() {
+                let _ = std::fs::copy(&old, &path);
+            }
+        }
+    }
     let json = match std::fs::read_to_string(&path) {
         Ok(text) => Some(text),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
@@ -489,6 +498,25 @@ fn write_text_file(path: String, contents: String) -> Result<(), String> {
     std::fs::write(p, contents).map_err(|e| midi_error("Cannot write file", e))
 }
 
+/// Reads a user-chosen .syx file as raw bytes (path comes from the open dialog).
+#[tauri::command]
+fn read_binary_file(path: String) -> Result<Vec<u8>, String> {
+    let p = PathBuf::from(&path);
+    let is_syx = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("syx"))
+        .unwrap_or(false);
+    if !is_syx {
+        return Err("Only .syx files are supported".into());
+    }
+    let meta = std::fs::metadata(&p).map_err(|e| midi_error("Cannot read file", e))?;
+    if meta.len() > 1024 * 1024 {
+        return Err("File is too large for a SysEx import".into());
+    }
+    std::fs::read(p).map_err(|e| midi_error("Cannot read file", e))
+}
+
 /// Reads a user-chosen import file (path comes from the open dialog).
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
@@ -519,7 +547,8 @@ pub fn run() {
             library_load,
             library_save,
             write_text_file,
-            read_text_file
+            read_text_file,
+            read_binary_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

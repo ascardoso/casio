@@ -9,6 +9,9 @@ built with [Tauri 2](https://tauri.app) (Rust backend, plain HTML/JS frontend) a
 - Edit patches with CZ-specific controls (line select, octave, detune, vibrato, waveforms,
   modulation, key follow, and the DCA/DCW/DCO envelopes with end and sustain steps)
 - Send patches back to the synth (temp area, internal, or cartridge slots)
+- Import tones from `.syx` files (single dumps, whole banks, or files made for sending)
+- Library groups (Preset / Internal / Cartridge / others) collapse to save space
+- Upload a bank of up to 16 patches into the synth's Internal or Cartridge slots, with read-back verification
 - Library auto-saves to disk; backup and import as JSON
 
 > Not affiliated with or endorsed by Casio. "Casio" and "CZ" belong to their owners.
@@ -188,6 +191,11 @@ app copies the library over from the old folder automatically.)
 3. Pick a program and press **Request tone**, then **Add to library**, or use **Dump bank** to
    pull all 16 slots at once.
 4. Edit in the library, then use **Send to** with a destination.
+
+To write a whole bank to the synth, use **Transfer banks > Upload a bank**: pick a library group and a
+target (Internal or Cartridge). Groups named Preset, Internal or Cartridge keep their slot numbers.
+
+Already have `.syx` files from other tools? **Import SysEx...** adds every valid CZ tone it finds.
 
 Where things are stored:
 
