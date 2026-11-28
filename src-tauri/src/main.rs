@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    casio_cz1_studio_lib::run()
+    casio_cz101_studio_lib::run()
 }
